@@ -24,10 +24,15 @@
  *    title: Film Collection
  *    subtitle: Jellyfin
  *    show_latest: true
- *    requests_entity: sensor.seerr_pending_requests   # top-right badge (e.g. Seerr "Pending requests"); hidden if not set
+ *    requests_entity: sensor.seerr_pending_requests   # top-right pill (e.g. Seerr "Pending requests"); hidden if not set
  *    requests_name: Requests                          # optional text shown in the pill
  *    requests_icon: mdi:inbox-arrow-down              # optional
  *    requests_tap_action: { action: url, url_path: http://seerr.local:5055/requests }   # optional; default opens the sensor
+ *    processing_entity: sensor.seerr_processing_requests   # optional second part of the pill
+ *    processing_name: Processing                           # optional label
+ *    processing_icon: mdi:progress-clock                   # optional
+ *    processing_tap_action: { action: more-info }          # optional
+ *  Either sensor can be used on its own. Requests turn amber and processing turns blue when above zero.
  *    show_now_playing: true     # "Now watching" list; hidden entirely when nobody is playing
  *    show_paused: true          # include paused sessions
  *    players: [media_player.jellyha_admin]   # optional; default = all media_player.jellyha_* players
@@ -153,7 +158,9 @@ class JellyfinLibraryCard extends HTMLElement {
       show_extras: "Show the boxes", show_latest: "Show latest added",
       show_now_playing: "Show who's watching", show_paused: "Include paused sessions",
       players: "Limit to these media players (blank = all JellyHA players)",
-      requests_entity: "Requests sensor (top-right badge, e.g. Seerr pending requests)", requests_icon: "Requests icon", requests_name: "Requests label (optional, shown in the pill)",
+      requests_entity: "Requests sensor (top-right pill, e.g. Seerr pending requests)",
+      processing_entity: "Processing sensor (second part of the pill, e.g. Seerr processing requests)",
+      processing_name: "Processing label (optional)", processing_icon: "Processing icon", processing_tap_action: "Processing tap action", requests_icon: "Requests icon", requests_name: "Requests label (optional)",
       requests_tap_action: "Requests tap action", film_tap_action: "Film count tap action", latest_tap_action: "Latest added tap action",
     };
     return {
@@ -164,6 +171,9 @@ class JellyfinLibraryCard extends HTMLElement {
         { name: "requests_entity", selector: { entity: { domain: "sensor" } } },
         { type: "grid", name: "", schema: [
           { name: "requests_name", selector: { text: {} } }, { name: "requests_icon", selector: { icon: {} } } ] },
+        { name: "processing_entity", selector: { entity: { domain: "sensor" } } },
+        { type: "grid", name: "", schema: [
+          { name: "processing_name", selector: { text: {} } }, { name: "processing_icon", selector: { icon: {} } } ] },
         { type: "grid", name: "", schema: [
           { name: "show_extras", selector: { boolean: {} } }, { name: "show_latest", selector: { boolean: {} } } ] },
         { type: "grid", name: "", schema: [
@@ -172,7 +182,7 @@ class JellyfinLibraryCard extends HTMLElement {
         { type: "expandable", name: "", title: "Entities", expanded: false,
           schema: [ent("entity"), ent("library_entity"), ent("clients_entity"), ent("latest_entity"), ent("version_entity")] },
         { type: "expandable", name: "", title: "Other tap actions",
-          schema: [act("film_tap_action"), act("requests_tap_action"), act("latest_tap_action")] },
+          schema: [act("film_tap_action"), act("requests_tap_action"), act("processing_tap_action"), act("latest_tap_action")] },
       ],
     };
   }
@@ -280,17 +290,25 @@ class JellyfinLibraryCard extends HTMLElement {
         .strip.top { top: 0; } .strip.bottom { bottom: 0; }
         .strip i { width: 9px; height: 6px; border-radius: 2px; background: rgba(255,255,255,.35); }
         .wrap { position: relative; margin: 6px 0 2px; }
-        .head { display: flex; align-items: center; gap: 12px; }
-        .req { margin-left: auto; display: flex; align-items: center; gap: 5px; padding: 6px 13px 6px 10px; border-radius: 20px; flex: none;
-          background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); font-weight: 700; font-size: 1.05rem;
-          font-variant-numeric: tabular-nums; backdrop-filter: blur(6px); }
-        .req ha-icon { --mdc-icon-size: 20px; opacity: .85; }
-        .req.has { background: rgba(255,170,40,.22); border-color: rgba(255,190,70,.55); }
-        .req.has ha-icon { color: #ffc14d; opacity: 1; }
-        .req .rn { font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; opacity: .75; margin-left: 1px; }
-        .req.off { opacity: .55; }
-        .req:hover { background: rgba(255,255,255,.18); }
-        .req.has:hover { background: rgba(255,170,40,.32); }
+        .head { display: flex; align-items: center; gap: 10px; }
+        .pill { margin-left: auto; display: flex; flex: none; overflow: hidden; border-radius: 20px;
+          background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(6px); }
+        .seg { display: flex; align-items: center; gap: 4px; padding: 5px 8px 5px 7px; font-weight: 700; font-size: 1.05rem;
+          font-variant-numeric: tabular-nums; }
+        .seg + .seg:not([hidden]) { border-left: 1px solid rgba(255,255,255,.16); }
+        .seg ha-icon { --mdc-icon-size: 18px; opacity: .85; }
+        .seg .tx { display: flex; flex-direction: column; line-height: 1.05; gap: 2px; }
+        .seg .rn { display: block; font-size: .52rem; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; opacity: .75; white-space: nowrap; }
+        .head > div:nth-child(2) { min-width: 0; }
+        .head .title, .head .subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .seg.off { opacity: .55; }
+        .seg:hover { background: rgba(255,255,255,.14); }
+        #req.has { background: rgba(255,170,40,.22); }
+        #req.has ha-icon { color: #ffc14d; opacity: 1; }
+        #req.has:hover { background: rgba(255,170,40,.32); }
+        #proc.has { background: rgba(0,164,220,.24); }
+        #proc.has ha-icon { color: #5fd0ff; opacity: 1; }
+        #proc.has:hover { background: rgba(0,164,220,.34); }
         .logo { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center;
           background: linear-gradient(135deg, #aa5cc3, #00a4dc); box-shadow: 0 4px 14px rgba(0,164,220,.4); }
         .logo ha-icon { --mdc-icon-size: 24px; color: #fff; }
@@ -359,7 +377,10 @@ class JellyfinLibraryCard extends HTMLElement {
           <div class="head">
             <div class="logo"><ha-icon icon="mdi:filmstrip"></ha-icon></div>
             <div><div class="title">${this._esc(c.title)}</div><div class="subtitle"><span>${this._esc(c.subtitle)}</span><span id="ver"></span></div></div>
-            <div class="req tap" id="req" data-key="requests" hidden><ha-icon id="reqicon" icon="mdi:inbox-arrow-down"></ha-icon><span id="reqn">–</span><span class="rn" id="reqname" hidden></span></div>
+            <div class="pill" id="pill" hidden>
+              <div class="seg tap" id="req" data-key="requests" hidden><ha-icon id="reqicon" icon="mdi:inbox-arrow-down"></ha-icon><span class="tx"><span id="reqn">–</span><span class="rn" id="reqname" hidden></span></span></div>
+              <div class="seg tap" id="proc" data-key="processing" hidden><ha-icon id="procicon" icon="mdi:progress-clock"></ha-icon><span class="tx"><span id="procn">–</span><span class="rn" id="procname" hidden></span></span></div>
+            </div>
           </div>
           <div class="hero">
             <div class="num tap" data-key="films"><span class="count" id="main">–</span><span class="unit">films</span></div>
@@ -388,6 +409,7 @@ class JellyfinLibraryCard extends HTMLElement {
       episodes: [this._src("episodes").id || c.episodes_entity, c.episodes_tap_action],
       clients: [c.clients_entity, c.clients_tap_action],
       requests: [c.requests_entity, c.requests_tap_action],
+      processing: [c.processing_entity, c.processing_tap_action],
       latest: [(this._latest() || {}).entity_id || c.latest_entity, c.latest_tap_action],
     };
     if (key.startsWith("player:")) {
@@ -418,25 +440,11 @@ class JellyfinLibraryCard extends HTMLElement {
     const main = r.getElementById("main");
     if (!main) return;
 
-    // Requests badge (top right), e.g. the Seerr "Pending requests" sensor
-    const reqEl = r.getElementById("req");
-    if (c.requests_entity) {
-      const rq = this._state(c.requests_entity);
-      const rn = rq ? parseInt(rq.state, 10) : NaN;
-      reqEl.hidden = false;
-      reqEl.title = c.requests_name || (rq && rq.attributes.friendly_name) || c.requests_entity;
-      const rname = r.getElementById("reqname");
-      rname.hidden = !c.requests_name;
-      rname.textContent = c.requests_name || "";
-      const ic = c.requests_icon || "mdi:inbox-arrow-down";
-      const icEl = r.getElementById("reqicon");
-      if (icEl.getAttribute("icon") !== ic) icEl.setAttribute("icon", ic);
-      reqEl.classList.toggle("has", rn > 0);
-      reqEl.classList.toggle("off", Number.isNaN(rn));
-      const nEl = r.getElementById("reqn");
-      if (Number.isNaN(rn)) { nEl._tok = null; nEl._val = undefined; nEl.textContent = "–"; }
-      else this._animate("req", nEl, rn);
-    } else reqEl.hidden = true;
+    // Top-right pill: up to two sensors (e.g. Seerr pending + processing requests), each optional
+    const s1 = this._pillSeg("req", c.requests_entity, c.requests_name, c.requests_icon || "mdi:inbox-arrow-down");
+    const s2 = this._pillSeg("proc", c.processing_entity, c.processing_name, c.processing_icon || "mdi:progress-clock");
+    r.getElementById("pill").hidden = !(s1 || s2);
+
 
     // Jellyfin version
     const ver = this._state(c.version_entity);
@@ -528,6 +536,25 @@ class JellyfinLibraryCard extends HTMLElement {
       img.src = src;
     };
     next();
+  }
+
+  // One segment of the top-right pill. Returns true if it is shown.
+  _pillSeg(id, entity, name, icon) {
+    const r = this.shadowRoot, seg = r.getElementById(id);
+    if (!entity) { seg.hidden = true; return false; }
+    const st = this._state(entity), n = st ? parseInt(st.state, 10) : NaN;
+    seg.hidden = false;
+    seg.title = name || (st && st.attributes.friendly_name) || entity;
+    const nm = r.getElementById(id + "name");
+    nm.hidden = !name; nm.textContent = name || "";
+    const ic = r.getElementById(id + "icon");
+    if (ic.getAttribute("icon") !== icon) ic.setAttribute("icon", icon);
+    seg.classList.toggle("has", n > 0);
+    seg.classList.toggle("off", Number.isNaN(n));
+    const nEl = r.getElementById(id + "n");
+    if (Number.isNaN(n)) { nEl._tok = null; nEl._val = undefined; nEl.textContent = "–"; }
+    else this._animate(id, nEl, n);
+    return true;
   }
 
   _updateNowPlaying() {
