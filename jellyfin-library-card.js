@@ -24,6 +24,10 @@
  *    title: Film Collection
  *    subtitle: Jellyfin
  *    show_latest: true
+ *    requests_entity: sensor.seerr_pending_requests   # top-right badge (e.g. Seerr "Pending requests"); hidden if not set
+ *    requests_name: Requests                          # optional text shown in the pill
+ *    requests_icon: mdi:inbox-arrow-down              # optional
+ *    requests_tap_action: { action: url, url_path: http://seerr.local:5055/requests }   # optional; default opens the sensor
  *    show_now_playing: true     # "Now watching" list; hidden entirely when nobody is playing
  *    show_paused: true          # include paused sessions
  *    players: [media_player.jellyha_admin]   # optional; default = all media_player.jellyha_* players
@@ -149,13 +153,17 @@ class JellyfinLibraryCard extends HTMLElement {
       show_extras: "Show the boxes", show_latest: "Show latest added",
       show_now_playing: "Show who's watching", show_paused: "Include paused sessions",
       players: "Limit to these media players (blank = all JellyHA players)",
-      film_tap_action: "Film count tap action", latest_tap_action: "Latest added tap action",
+      requests_entity: "Requests sensor (top-right badge, e.g. Seerr pending requests)", requests_icon: "Requests icon", requests_name: "Requests label (optional, shown in the pill)",
+      requests_tap_action: "Requests tap action", film_tap_action: "Film count tap action", latest_tap_action: "Latest added tap action",
     };
     return {
       labels,
       schema: [
         { type: "grid", name: "", schema: [
           { name: "title", selector: { text: {} } }, { name: "subtitle", selector: { text: {} } } ] },
+        { name: "requests_entity", selector: { entity: { domain: "sensor" } } },
+        { type: "grid", name: "", schema: [
+          { name: "requests_name", selector: { text: {} } }, { name: "requests_icon", selector: { icon: {} } } ] },
         { type: "grid", name: "", schema: [
           { name: "show_extras", selector: { boolean: {} } }, { name: "show_latest", selector: { boolean: {} } } ] },
         { type: "grid", name: "", schema: [
@@ -164,7 +172,7 @@ class JellyfinLibraryCard extends HTMLElement {
         { type: "expandable", name: "", title: "Entities", expanded: false,
           schema: [ent("entity"), ent("library_entity"), ent("clients_entity"), ent("latest_entity"), ent("version_entity")] },
         { type: "expandable", name: "", title: "Other tap actions",
-          schema: [act("film_tap_action"), act("latest_tap_action")] },
+          schema: [act("film_tap_action"), act("requests_tap_action"), act("latest_tap_action")] },
       ],
     };
   }
@@ -273,6 +281,16 @@ class JellyfinLibraryCard extends HTMLElement {
         .strip i { width: 9px; height: 6px; border-radius: 2px; background: rgba(255,255,255,.35); }
         .wrap { position: relative; margin: 6px 0 2px; }
         .head { display: flex; align-items: center; gap: 12px; }
+        .req { margin-left: auto; display: flex; align-items: center; gap: 5px; padding: 6px 13px 6px 10px; border-radius: 20px; flex: none;
+          background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); font-weight: 700; font-size: 1.05rem;
+          font-variant-numeric: tabular-nums; backdrop-filter: blur(6px); }
+        .req ha-icon { --mdc-icon-size: 20px; opacity: .85; }
+        .req.has { background: rgba(255,170,40,.22); border-color: rgba(255,190,70,.55); }
+        .req.has ha-icon { color: #ffc14d; opacity: 1; }
+        .req .rn { font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; opacity: .75; margin-left: 1px; }
+        .req.off { opacity: .55; }
+        .req:hover { background: rgba(255,255,255,.18); }
+        .req.has:hover { background: rgba(255,170,40,.32); }
         .logo { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center;
           background: linear-gradient(135deg, #aa5cc3, #00a4dc); box-shadow: 0 4px 14px rgba(0,164,220,.4); }
         .logo ha-icon { --mdc-icon-size: 24px; color: #fff; }
@@ -341,6 +359,7 @@ class JellyfinLibraryCard extends HTMLElement {
           <div class="head">
             <div class="logo"><ha-icon icon="mdi:filmstrip"></ha-icon></div>
             <div><div class="title">${this._esc(c.title)}</div><div class="subtitle"><span>${this._esc(c.subtitle)}</span><span id="ver"></span></div></div>
+            <div class="req tap" id="req" data-key="requests" hidden><ha-icon id="reqicon" icon="mdi:inbox-arrow-down"></ha-icon><span id="reqn">–</span><span class="rn" id="reqname" hidden></span></div>
           </div>
           <div class="hero">
             <div class="num tap" data-key="films"><span class="count" id="main">–</span><span class="unit">films</span></div>
@@ -368,6 +387,7 @@ class JellyfinLibraryCard extends HTMLElement {
       series: [this._src("series").id || c.series_entity, c.series_tap_action],
       episodes: [this._src("episodes").id || c.episodes_entity, c.episodes_tap_action],
       clients: [c.clients_entity, c.clients_tap_action],
+      requests: [c.requests_entity, c.requests_tap_action],
       latest: [(this._latest() || {}).entity_id || c.latest_entity, c.latest_tap_action],
     };
     if (key.startsWith("player:")) {
@@ -397,6 +417,26 @@ class JellyfinLibraryCard extends HTMLElement {
     const c = this._config, r = this.shadowRoot;
     const main = r.getElementById("main");
     if (!main) return;
+
+    // Requests badge (top right), e.g. the Seerr "Pending requests" sensor
+    const reqEl = r.getElementById("req");
+    if (c.requests_entity) {
+      const rq = this._state(c.requests_entity);
+      const rn = rq ? parseInt(rq.state, 10) : NaN;
+      reqEl.hidden = false;
+      reqEl.title = c.requests_name || (rq && rq.attributes.friendly_name) || c.requests_entity;
+      const rname = r.getElementById("reqname");
+      rname.hidden = !c.requests_name;
+      rname.textContent = c.requests_name || "";
+      const ic = c.requests_icon || "mdi:inbox-arrow-down";
+      const icEl = r.getElementById("reqicon");
+      if (icEl.getAttribute("icon") !== ic) icEl.setAttribute("icon", ic);
+      reqEl.classList.toggle("has", rn > 0);
+      reqEl.classList.toggle("off", Number.isNaN(rn));
+      const nEl = r.getElementById("reqn");
+      if (Number.isNaN(rn)) { nEl._tok = null; nEl._val = undefined; nEl.textContent = "–"; }
+      else this._animate("req", nEl, rn);
+    } else reqEl.hidden = true;
 
     // Jellyfin version
     const ver = this._state(c.version_entity);

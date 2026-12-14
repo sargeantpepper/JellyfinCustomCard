@@ -8,6 +8,7 @@ A Home Assistant Lovelace card for the [JellyHA](https://github.com/zupancicmark
 
 ## Features
 - Big animated film count
+- A requests pill in the top-right corner (e.g. the Seerr pending requests sensor), with an optional label and icon
 - Up to four configurable boxes: series, episodes, songs, albums, artists, videos, active clients or any sensor
 - Jellyfin version badge
 - **Now watching**: every client currently playing (or paused), with poster, user, device, progress bar and live elapsed / remaining time. Hidden when nobody is watching
@@ -30,6 +31,10 @@ Once the resource is loaded, the card appears in Home Assistant's **Add card** d
 |---|---|---|
 | `entity` | `sensor.jellyha_movies` | Film count |
 | `clients_entity` | `sensor.jellyha_connected_clients` | Active clients |
+| `requests_entity` | | Sensor for the top-right requests pill, e.g. Seerr `sensor.seerr_pending_requests`. Hidden if not set |
+| `requests_name` | | Optional text shown in the pill, e.g. `Requests` |
+| `requests_icon` | `mdi:inbox-arrow-down` | Icon for the pill |
+| `requests_tap_action` | `more-info` | Tap action for the pill |
 | `library_entity` | `sensor.jellyha_library` | Fallback: uses its movies/series/episodes attributes if a count sensor is missing |
 | `latest_entity` | `sensor.jellyha_latest_movie` | Latest film |
 | `version_entity` | `sensor.jellyha_jellyfin_version` | Jellyfin version |
