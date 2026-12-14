@@ -8,7 +8,7 @@ A Home Assistant Lovelace card for the [JellyHA](https://github.com/zupancicmark
 
 ## Features
 - Big animated film count
-- A top-right pill with up to two sensors (e.g. Seerr pending and processing requests), each with an optional label and icon
+- A top-right pill with up to two sensors (e.g. Seerr pending and processing requests), each with an optional label and icon. Each part hides while its number is 0
 - Up to four configurable boxes: series, episodes, songs, albums, artists, videos, active clients or any sensor
 - Jellyfin version badge
 - **Now watching**: every client currently playing (or paused), with poster, user, device, progress bar and live elapsed / remaining time. Hidden when nobody is watching
@@ -39,6 +39,7 @@ Once the resource is loaded, the card appears in Home Assistant's **Add card** d
 | `processing_name` | | Optional label for the processing part, e.g. `Processing` |
 | `processing_icon` | `mdi:progress-clock` | Icon for the processing part |
 | `processing_tap_action` | `more-info` | Tap action for the processing part |
+| `show_zero` | `false` | Show the requests / processing pill even when the number is 0. By default each part hides at 0 |
 | `library_entity` | `sensor.jellyha_library` | Fallback: uses its movies/series/episodes attributes if a count sensor is missing |
 | `latest_entity` | `sensor.jellyha_latest_movie` | Latest film |
 | `version_entity` | `sensor.jellyha_jellyfin_version` | Jellyfin version |

@@ -32,6 +32,7 @@
  *    processing_name: Processing                           # optional label
  *    processing_icon: mdi:progress-clock                   # optional
  *    processing_tap_action: { action: more-info }          # optional
+ *    show_zero: false                                      # default: each part hides while its number is 0
  *  Either sensor can be used on its own. Requests turn amber and processing turns blue when above zero.
  *    show_now_playing: true     # "Now watching" list; hidden entirely when nobody is playing
  *    show_paused: true          # include paused sessions
@@ -156,6 +157,7 @@ class JellyfinLibraryCard extends HTMLElement {
       entity: "Film count sensor", library_entity: "Library totals sensor (fallback for film count)",
       clients_entity: "Active clients sensor", latest_entity: "Latest film sensor", version_entity: "Jellyfin version sensor",
       show_extras: "Show the boxes", show_latest: "Show latest added",
+      show_zero: "Show the requests / processing pill even when the number is 0",
       show_now_playing: "Show who's watching", show_paused: "Include paused sessions",
       players: "Limit to these media players (blank = all JellyHA players)",
       requests_entity: "Requests sensor (top-right pill, e.g. Seerr pending requests)",
@@ -178,6 +180,7 @@ class JellyfinLibraryCard extends HTMLElement {
           { name: "show_extras", selector: { boolean: {} } }, { name: "show_latest", selector: { boolean: {} } } ] },
         { type: "grid", name: "", schema: [
           { name: "show_now_playing", selector: { boolean: {} } }, { name: "show_paused", selector: { boolean: {} } } ] },
+        { name: "show_zero", selector: { boolean: {} } },
         { name: "players", selector: { entity: { domain: "media_player", multiple: true } } },
         { type: "expandable", name: "", title: "Entities", expanded: false,
           schema: [ent("entity"), ent("library_entity"), ent("clients_entity"), ent("latest_entity"), ent("version_entity")] },
@@ -543,6 +546,7 @@ class JellyfinLibraryCard extends HTMLElement {
     const r = this.shadowRoot, seg = r.getElementById(id);
     if (!entity) { seg.hidden = true; return false; }
     const st = this._state(entity), n = st ? parseInt(st.state, 10) : NaN;
+    if (n === 0 && !this._config.show_zero) { seg.hidden = true; return false; } // nothing to report
     seg.hidden = false;
     seg.title = name || (st && st.attributes.friendly_name) || entity;
     const nm = r.getElementById(id + "name");
